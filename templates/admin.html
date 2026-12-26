@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin | CampusQueue</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/booking.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/staff.css') }}">
+</head>
+<body>
+  <header class="booking-header">
+    <span class="logo">CampusQueue Admin</span>
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="logout-btn">Logout</button>
+    </form>
+  </header>
+
+  <main class="booking-main">
+    <h1>Admin Dashboard</h1>
+    <p>Students: <strong>{{ students|length }}</strong> &middot; Staff: <strong>{{ staff_list|length }}</strong></p>
+
+    {% if staff_code %}
+    {% set invite = "Hello, create your CampusQueue staff account.\n1. Open the Staff Sign Up page.\n2. Enter your name, email and a password (12+ characters).\n3. Registration code: " ~ staff_code ~ "\nPlease do not share this code with students." %}
+    <section class="queue-panel report">
+      <h2>Invite Staff</h2>
+      <p>Opens a ready message. Choose the person and press Send.</p>
+      <p>
+        <a class="share wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text={{ invite|urlencode }}">Share on WhatsApp</a>
+        <a class="share mail" target="_blank" rel="noopener noreferrer" href="https://mail.google.com/mail/?view=cm&fs=1&su={{ 'CampusQueue staff registration code'|urlencode }}&body={{ invite|urlencode }}">Share by Gmail</a>
+      </p>
+    </section>
+    {% endif %}
+
+    {% for title, people in [('Students', students), ('Staff', staff_list)] %}
+    <section class="queue-panel report">
+      <h2>{{ title }}</h2>
+      <table>
+        <thead><tr><th>Name</th><th>Email</th><th>Joined</th></tr></thead>
+        <tbody>
+          {% for p in people %}
+          <tr><td>{{ p['name'] }}</td><td>{{ p['email'] }}</td><td>{{ p['created_at'][:10] }}</td></tr>
+          {% else %}
+          <tr><td colspan="3">No accounts yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    {% endfor %}
+
+    <section class="queue-panel report">
+      <h2>Recent Activity</h2>
+      <table>
+        <thead><tr><th>Time</th><th>Name</th><th>Role</th><th>Action</th></tr></thead>
+        <tbody>
+          {% for a in activity %}
+          <tr><td>{{ a['created_at'] }}</td><td>{{ a['name'] }}</td><td>{{ a['role'] }}</td><td>{{ a['action'] }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="queue-panel report">
+      <h2>Latest Tokens</h2>
+      <table>
+        <thead><tr><th>Token</th><th>Service</th><th>Priority</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for t in tokens %}
+          <tr><td>{{ t['number'] }}</td><td>{{ t['service'] }}</td><td>{{ t['priority'] }}</td><td>{{ t['status'] }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>

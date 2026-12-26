@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+
+  <title>Staff Dashboard | CampusQueue</title>
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/booking.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/staff.css') }}">
+</head>
+
+<body>
+
+  <header class="booking-header">
+    <span class="logo">CampusQueue</span>
+
+    <div class="staff-header-actions">
+      <a href="{{ url_for('home') }}">&larr; Back to Home</a>
+
+      <form method="POST" action="{{ url_for('logout') }}">
+        <input
+          type="hidden"
+          name="csrf_token"
+          value="{{ csrf_token() }}"
+        >
+
+        <button type="submit" class="logout-btn">
+          Logout
+        </button>
+      </form>
+    </div>
+  </header>
+
+  <main class="booking-main">
+
+    <h1>Staff Dashboard</h1>
+
+    <p>
+      Urgent tokens go first, with a Normal turn after every 2 Urgent.
+    </p>
+
+    <div class="staff-grid">
+
+      <section class="queue-panel" data-queue="P">
+        <h2>Print Shop</h2>
+      </section>
+
+      <section class="queue-panel" data-queue="O">
+        <h2>College Office</h2>
+      </section>
+
+    </div>
+
+    <section class="queue-panel report">
+      <h2>Send a Message to a Student</h2>
+      <form id="notify-form" class="notify-form">
+        <input type="text" id="notify-number" placeholder="Token number, e.g. P-015" maxlength="10" required>
+        <input type="text" id="notify-message" placeholder="Message" maxlength="200" required>
+        <button type="submit">Send</button>
+      </form>
+      <p id="notify-result" role="status"></p>
+    </section>
+
+    <section class="queue-panel report">
+
+      <h2>Today's Report</h2>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Tokens</th>
+            <th>Print</th>
+            <th>Office</th>
+            <th>Total</th>
+          </tr>
+        </thead>
+
+        <tbody id="report-body"></tbody>
+      </table>
+
+    </section>
+
+  </main>
+
+  <script src="{{ url_for('static', filename='js/queue.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/staff.js') }}"></script>
+
+  <script src="{{ url_for('static', filename='js/notify.js') }}"></script>
+
+</body>
+</html>

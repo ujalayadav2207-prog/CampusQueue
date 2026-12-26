@@ -1,0 +1,46 @@
+// Student notifications (checked every 5 seconds)
+(() => {
+  const list = document.getElementById("note-list");
+  const count = document.getElementById("note-count");
+  const csrf = document.querySelector('meta[name="csrf-token"]').content;
+
+  async function showNotifications() {
+    const response = await fetch("/api/notifications");
+    if (!response.ok) return;
+
+    const data = await response.json();
+
+    count.hidden = data.unread === 0;
+    count.textContent = data.unread;
+    list.innerHTML = "";
+
+    if (data.notifications.length === 0) {
+      const empty = document.createElement("li");
+      empty.textContent = "No notifications yet.";
+      list.appendChild(empty);
+    }
+
+    data.notifications.forEach(function (note) {
+      const item = document.createElement("li");
+      const time = document.createElement("small");
+
+      item.textContent = note.message;
+      if (!note.is_read) item.className = "unread";
+      time.textContent = note.created_at;
+
+      item.appendChild(time);
+      list.appendChild(item);
+    });
+  }
+
+  document.getElementById("mark-read").addEventListener("click", async function () {
+    await fetch("/api/notifications/read", {
+      method: "POST",
+      headers: { "X-CSRFToken": csrf }
+    });
+    showNotifications();
+  });
+
+  showNotifications();
+  setInterval(showNotifications, 5000);
+})();

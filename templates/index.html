@@ -1,0 +1,77 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CampusQueue | Smart Campus Queue</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+</head>
+<body>
+  <header class="navbar">
+    <a href="#home" class="logo">Campus<span>Queue</span></a>
+    <button type="button" id="menuToggle" class="menu-toggle" aria-label="Open navigation menu" aria-expanded="false">&#9776;</button>
+    <nav id="navMenu">
+      <a href="#live">Live Queue</a>
+      <a href="#services">Services</a>
+      <a href="#how">How it Works</a>
+      <a href="{{ url_for('my_token') }}">My Token</a>
+      <a href="{{ url_for('student_login') }}">Student Login</a>
+      <a href="{{ url_for('admin_login') }}">Admin</a>
+      <a href="{{ url_for('staff_login') }}" class="staff-link">Staff Login</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" id="home">
+      <p class="eyebrow">Smarter campus. Less waiting.</p>
+      <h1>Skip the Line.<br><span>Save Your Time.</span></h1>
+      <p class="hero-text">Book a token online, watch the queue, and walk over only when your turn is near.</p>
+      <div class="hero-actions">
+        <a href="{{ url_for('booking') }}" class="btn btn-primary">Book Your Token &rarr;</a>
+        <a href="{{ url_for('my_token') }}" class="btn btn-ghost">Track My Token</a>
+      </div>
+    </section>
+
+    <section class="section" id="live">
+      <h2>Live Queue Board</h2>
+      <p class="sub">See how busy each counter is before you go.</p>
+      <div class="grid">
+        <article class="card board" data-queue="P"><h3>&#128424;&#65039; Print Shop</h3></article>
+        <article class="card board" data-queue="O"><h3>&#127970; College Office</h3></article>
+      </div>
+    </section>
+
+    <section class="section" id="services">
+      <h2>Services</h2>
+      <p class="sub">Choose a service and get your token in minutes.</p>
+      <div class="grid">
+        <article class="card">
+          <h3>&#128424;&#65039; Print Shop</h3>
+          <p>Enter your printing details, see an estimated price and reserve your place.</p>
+          <a href="{{ url_for('booking', service='print') }}" class="card-link">Book Printing &rarr;</a>
+        </article>
+        <article class="card">
+          <h3>&#127970; College Office</h3>
+          <p>Admission, fees, exam forms, hall tickets, ID cards and certificates, with a document checklist.</p>
+          <a href="{{ url_for('booking', service='office') }}" class="card-link">Visit Office &rarr;</a>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="how">
+      <h2>How it Works</h2>
+      <div class="grid three">
+        <article class="card"><b>1</b><h3>Book</h3><p>Pick a service and get your token number.</p></article>
+        <article class="card"><b>2</b><h3>Track</h3><p>Enter your walking time and see when to leave.</p></article>
+        <article class="card"><b>3</b><h3>Collect</h3><p>Your token page tells you when your turn is ready.</p></article>
+      </div>
+    </section>
+  </main>
+
+  <footer>&copy; 2026 CampusQueue. Less Waiting. More Learning.</footer>
+
+  <script src="{{ url_for('static', filename='js/queue.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/home.js') }}"></script>
+</body>
+</html>
