@@ -39,7 +39,7 @@
         <thead><tr><th>Name</th><th>Email</th><th>Joined</th></tr></thead>
         <tbody>
           {% for p in people %}
-          <tr><td>{{ p['name'] }}</td><td>{{ p['email'] }}</td><td>{{ p['created_at'][:10] }}</td></tr>
+          <tr><td>{{ p['name'] }}</td><td>{{ p['email'] }}</td><td>{{ p['created_at'].strftime('%Y-%m-%d') }}</td></tr>
           {% else %}
           <tr><td colspan="3">No accounts yet.</td></tr>
           {% endfor %}
