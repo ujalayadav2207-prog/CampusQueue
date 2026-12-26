@@ -1,4 +1,5 @@
-﻿import os
+
+import os
 import hmac
 import getpass
 from functools import wraps
@@ -56,6 +57,7 @@ csrf = CSRFProtect(app)
 
 socketio = SocketIO(app, async_mode="threading")
 
+# Creates the application tables in PostgreSQL if they do not exist.
 init_db()
 
 
@@ -95,7 +97,7 @@ def account_is_active(role, user_id):
 
     try:
         row = connection.execute(
-            f"SELECT is_active FROM {TABLES[role]} WHERE id = ?",
+            f"SELECT is_active FROM {TABLES[role]} WHERE id = %s",
             (user_id,)
         ).fetchone()
 
@@ -149,7 +151,7 @@ def log_activity(user_id, role, action, record_id=None):
             INSERT INTO activity_logs (
                 user_id, role, action, record_id, created_at
             )
-            VALUES (?, ?, ?, ?, datetime('now', 'localtime'))
+            VALUES (%s, %s, %s, %s, CURRENT_TIMESTAMP)
         """, (user_id, role, action, record_id))
 
         connection.commit()
@@ -170,7 +172,7 @@ def notify(token_number, message, once=False):
         token = connection.execute("""
             SELECT id, student_account_id
             FROM tokens
-            WHERE number = ?
+            WHERE number = %s
         """, (token_number,)).fetchone()
 
         if not token or not token["student_account_id"]:
@@ -179,7 +181,7 @@ def notify(token_number, message, once=False):
         if once:
             duplicate = connection.execute("""
                 SELECT 1 FROM notifications
-                WHERE token_id = ? AND message = ?
+                WHERE token_id = %s AND message = %s
             """, (token["id"], message)).fetchone()
 
             if duplicate:
@@ -189,7 +191,7 @@ def notify(token_number, message, once=False):
             INSERT INTO notifications (
                 student_id, token_id, message, created_at
             )
-            VALUES (?, ?, ?, datetime('now', 'localtime'))
+            VALUES (%s, %s, %s, CURRENT_TIMESTAMP)
         """, (
             token["student_account_id"],
             token["id"],
@@ -468,7 +470,7 @@ def admin_login():
 
         row = connection.execute("""
             SELECT id FROM admins
-            WHERE username = ? AND is_active = 1
+            WHERE username = %s AND is_active = TRUE
         """, (username,)).fetchone()
 
     finally:
@@ -794,26 +796,9 @@ def api_book_token():
         token = book_token(
             token_details,
             prefix,
-            student_key()
+            student_key(),
+            session["user_id"]
         )
-
-        connection = get_db_connection()
-
-        try:
-
-            connection.execute("""
-                UPDATE tokens
-                SET student_account_id = ?
-                WHERE number = ?
-            """, (
-                session["user_id"],
-                token["number"]
-            ))
-
-            connection.commit()
-
-        finally:
-            connection.close()
 
         log_activity(
             session["user_id"],
@@ -1066,17 +1051,17 @@ def api_notifications():
         rows = connection.execute("""
             SELECT id, message, is_read, created_at
             FROM notifications
-            WHERE student_id = ?
+            WHERE student_id = %s
             ORDER BY id DESC
             LIMIT 30
         """, (session["user_id"],)).fetchall()
 
         unread = connection.execute("""
-            SELECT COUNT(*)
+            SELECT COUNT(*) AS total
             FROM notifications
-            WHERE student_id = ?
-            AND is_read = 0
-        """, (session["user_id"],)).fetchone()[0]
+            WHERE student_id = %s
+            AND is_read = FALSE
+        """, (session["user_id"],)).fetchone()["total"]
 
     finally:
         connection.close()
@@ -1102,8 +1087,8 @@ def api_notifications_read():
 
         connection.execute("""
             UPDATE notifications
-            SET is_read = 1
-            WHERE student_id = ?
+            SET is_read = TRUE
+            WHERE student_id = %s
         """, (session["user_id"],))
 
         connection.commit()
@@ -1266,7 +1251,7 @@ if __name__ == "__main__":
 
     socketio.run(
         app,
-        host="127.0.0.1",
-        port=5000,
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 5000)),
         debug=False
     )
