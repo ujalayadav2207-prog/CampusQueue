@@ -1,4 +1,4 @@
-
+﻿
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -64,7 +64,7 @@
       {% endif %}
 
       <label for="password">
-        Password{% if mode == 'signup' %} (at least 12 characters){% endif %}
+        Password{% if mode == 'signup' %} (at least 8 characters){% endif %}
       </label>
 
       <div class="password-row">
@@ -118,3 +118,4 @@
 <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
 </body>
 </html>
+

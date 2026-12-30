@@ -1,4 +1,4 @@
-
+﻿
 import os
 import io
 import getpass
@@ -1279,7 +1279,7 @@ def create_admin():
         return
 
     password = getpass.getpass(
-        "Enter password (minimum 12 characters): "
+        "Enter password (minimum 8 characters): "
     )
 
     confirm_password = getpass.getpass(
@@ -1334,3 +1334,4 @@ if __name__ == "__main__":
         port=int(os.environ.get("PORT", 5000)),
         debug=False
     )
+

@@ -1,4 +1,4 @@
-
+﻿
 import os
 import threading
 import time
@@ -616,10 +616,10 @@ def update_current_token(prefix, new_status):
 
 def _check_password(password):
 
-    if len(password) < 12:
+    if len(password) < 8:
 
         raise ValueError(
-            "Password must contain at least 12 characters."
+            "Password must contain at least 8 characters."
         )
 
 
@@ -901,3 +901,4 @@ def get_token_file(number):
             "SELECT f.filename, f.data FROM token_files f "
             "JOIN tokens t ON t.id = f.token_id WHERE t.number = %s",
             (number,)).fetchone()
+
