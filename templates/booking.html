@@ -7,18 +7,21 @@
   <title>Book a Token | CampusQueue</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/booking.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
 </head>
 <body>
   <header class="booking-header">
     <span class="logo">CampusQueue</span>
     <a href="{{ url_for('home') }}">&larr; Back to Home</a>
     <form method="post" action="{{ url_for('logout') }}">
+<input type="hidden" name="role" value="student">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button type="submit" class="logout-btn">Logout</button>
     </form>
   </header>
 
   <main class="booking-main">
+<h2 class="hello">Hello, {{ session.get('name', '') }} 👋</h2>
     <h1>Book Your Token</h1>
     <p>Choose the service you need.</p>
 
@@ -51,6 +54,9 @@
           <option value="Black and White">Black and White</option>
           <option value="Colour">Colour</option>
         </select>
+
+        <label for="print-file">Upload file (PDF, JPG, PNG - max 10 MB)</label>
+        <input type="file" id="print-file" accept=".pdf,.jpg,.jpeg,.png">
 
         <label for="priority">Token type</label>
         <select id="priority">
@@ -92,5 +98,6 @@
 
   <script src="{{ url_for('static', filename='js/queue.js') }}"></script>
   <script src="{{ url_for('static', filename='js/booking.js') }}"></script>
+<script src="{{ url_for('static', filename='js/ui.js') }}"></script>
 </body>
 </html>

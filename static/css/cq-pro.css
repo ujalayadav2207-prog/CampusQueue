@@ -1,0 +1,30 @@
+.cqp{position:relative;overflow:hidden;color:#fff;padding:4rem 6vw 2rem;
+background:radial-gradient(circle at 75% 35%,#2563eb 0,transparent 45%),linear-gradient(135deg,#070b2a,#171660 55%,#0b4a7a)}
+.cqp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:2rem;align-items:center;position:relative}
+.cqp .tag{display:inline-block;padding:.4rem 1rem;border:1px solid #7c83ff;border-radius:99px;background:#ffffff14}
+.cqp h1{font-size:clamp(2.6rem,6vw,4.6rem);line-height:1.08;margin:1rem 0;color:#fff;font-weight:800}
+.cqp h1 span{display:block;background:linear-gradient(90deg,#22d3ee,#c084fc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.cqp .btn{display:inline-block;margin:.5rem .7rem 0 0;padding:.9rem 1.8rem;border-radius:99px;border:1px solid #a5b4fc;color:#fff;text-decoration:none;font-weight:700;transition:.2s}
+.cqp .main{background:linear-gradient(90deg,#7c3aed,#06b6d4);border:0;box-shadow:0 0 30px #7c3aed99}
+.cqp .btn:hover{transform:translateY(-4px)}
+.cqp svg{width:min(360px,80%);display:block;margin:auto;filter:drop-shadow(0 0 40px #22d3ee99);animation:cqp-float 4s ease-in-out infinite alternate}
+@keyframes cqp-float{from{transform:translateY(12px) rotate(-5deg)}to{transform:translateY(-18px) rotate(5deg)}}
+.cqp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;margin-top:2.5rem;position:relative}
+.cqp-cards div{padding:1rem 1.2rem;border-radius:18px;background:#ffffff14;border:1px solid #ffffff33;backdrop-filter:blur(8px)}
+.cqp-cards b{display:block;font-size:1.3rem}
+.cqp i{position:absolute;bottom:-40px;border-radius:50%;background:#ffffff22;border:1px solid #ffffff55;animation:cqp-rise linear infinite}
+@keyframes cqp-rise{to{transform:translateY(-900px)}}
+@media (prefers-reduced-motion:reduce){.cqp svg,.cqp i{animation:none}}
+
+/* dino theme */
+.cqp img.dino{width:min(440px,100%);display:block;margin:auto;border-radius:45% 55% 50% 50%;
+box-shadow:0 0 60px #38bdf899;animation:cqp-float 4s ease-in-out infinite alternate}
+body{background:#0a1038!important}
+.cqs{background:linear-gradient(160deg,#0a1038,#14226b 60%,#0b4a7a)!important;color:#fff}
+.cqs h2,.cqs h2+p{color:#fff!important}
+.cqs :has(>h3){background:#ffffff14!important;border:1px solid #ffffff33!important;border-radius:22px!important;
+box-shadow:0 12px 32px #0006!important;transition:transform .25s,box-shadow .25s}
+.cqs :has(>h3):hover{transform:translateY(-8px);box-shadow:0 0 34px #38bdf877!important}
+.cqs :has(>h3) *:not([class*="crowd"]):not(a):not(button){color:#e0f2fe!important}
+.cqs a{color:#67e8f9}
+@media (prefers-reduced-motion:reduce){.cqp img.dino{animation:none}}

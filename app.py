@@ -1,10 +1,14 @@
 
 import os
-import hmac
+import io
 import getpass
 from functools import wraps
+from datetime import timedelta, timezone
+
+IST = timezone(timedelta(hours=5, minutes=30))
 
 from flask import (
+    send_file,
     Flask,
     render_template,
     request,
@@ -14,10 +18,15 @@ from flask import (
     url_for
 )
 
-from flask_wtf.csrf import CSRFProtect
+from flask_wtf.csrf import CSRFProtect, CSRFError
 from flask_socketio import SocketIO, join_room
 
+from werkzeug.utils import secure_filename
+
 from database import (
+    recall_token,
+    save_token_file,
+    get_token_file,
     init_db,
     get_db_connection,
     get_all_tokens,
@@ -30,8 +39,28 @@ from database import (
     verify_staff_user,
     register_user,
     order_waiting,
-    verify_user
+    verify_user,
+    is_staff_approved,
+    approve_staff,
+    account_is_active
 )
+
+
+# ==================================================
+# PAGE MAPPINGS
+# ==================================================
+
+LOGIN_PAGES = {
+    "student": "student_login",
+    "staff": "staff_login",
+    "admin": "admin_login"
+}
+
+HOME_PAGES = {
+    "student": "booking",
+    "staff": "staff",
+    "admin": "admin"
+}
 
 
 # ==================================================
@@ -52,59 +81,22 @@ app.config["SECRET_KEY"] = secret_key
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["WTF_CSRF_HEADERS"] = ["X-CSRFToken"]
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=7)
+app.config["WTF_CSRF_TIME_LIMIT"] = None
+app.config["MAX_CONTENT_LENGTH"] = 11 * 1024 * 1024
 
 csrf = CSRFProtect(app)
 
+
+@app.errorhandler(CSRFError)
+def handle_csrf_error(e):
+    app.logger.error("CSRF validation failed: %s", e.description)
+    return "CSRF validation failed. Check the server terminal.", 400
+
+
 socketio = SocketIO(app, async_mode="threading")
 
-# Creates the application tables in PostgreSQL if they do not exist.
 init_db()
-
-
-# ==================================================
-# ROLE CONFIGURATION
-# ==================================================
-
-TABLES = {
-    "student": "students",
-    "staff": "staff",
-    "admin": "admins"
-}
-
-LOGIN_PAGES = {
-    "student": "student_login",
-    "staff": "staff_login",
-    "admin": "admin_login"
-}
-
-HOME_PAGES = {
-    "student": "booking",
-    "staff": "staff",
-    "admin": "admin"
-}
-
-
-# ==================================================
-# ACCOUNT STATUS
-# ==================================================
-
-def account_is_active(role, user_id):
-
-    if role not in TABLES or not user_id:
-        return False
-
-    connection = get_db_connection()
-
-    try:
-        row = connection.execute(
-            f"SELECT is_active FROM {TABLES[role]} WHERE id = %s",
-            (user_id,)
-        ).fetchone()
-
-        return bool(row and row["is_active"])
-
-    finally:
-        connection.close()
 
 
 # ==================================================
@@ -114,19 +106,23 @@ def account_is_active(role, user_id):
 @socketio.on("connect")
 def handle_socket_connect(auth=None):
 
-    role = session.get("role")
-    user_id = session.get("user_id")
+    connected = False
 
-    if role not in ("student", "staff", "admin") or not user_id:
-        return False
+    for role, user in session.get("logins", {}).items():
 
-    if not account_is_active(role, user_id):
-        return False
+        if not account_is_active(role, user["id"]):
+            continue
 
-    join_room("queue_updates")
+        if role == "staff" and not is_staff_approved(user["id"]):
+            continue
 
-    if role == "student":
-        join_room(f"student:{user_id}")
+        join_room("queue_updates")
+        connected = True
+
+        if role == "student":
+            join_room(f"student:{user['id']}")
+
+    return connected
 
 
 def emit_queue_update(prefix):
@@ -240,11 +236,8 @@ def role_required(role):
         def decorated_function(*args, **kwargs):
 
             if (
-                session.get("role") != role
-                or not account_is_active(
-                    role,
-                    session.get("user_id")
-                )
+                not activate(role)
+                or not account_is_active(role, session["user_id"])
             ):
 
                 if request.path.startswith("/api/"):
@@ -253,6 +246,18 @@ def role_required(role):
                     }), 401
 
                 return redirect(url_for(LOGIN_PAGES[role]))
+
+            if (
+                role == "staff"
+                and not is_staff_approved(session["user_id"])
+            ):
+
+                if request.path.startswith("/api/"):
+                    return jsonify({
+                        "error": "Your staff account is waiting for approval."
+                    }), 403
+
+                return redirect(url_for("staff_approve"))
 
             return function(*args, **kwargs)
 
@@ -266,13 +271,27 @@ staff_required = role_required("staff")
 admin_required = role_required("admin")
 
 
-def start_session(role, user_id, name):
+def activate(role):
 
-    session.clear()
+    user = session.get("logins", {}).get(role)
+
+    if not user:
+        return False
 
     session["role"] = role
-    session["user_id"] = user_id
-    session["name"] = name
+    session["user_id"] = user["id"]
+    session["name"] = user["name"]
+    return True
+
+
+def start_session(role, user_id, name):
+
+    logins = dict(session.get("logins", {}))
+    logins[role] = {"id": user_id, "name": name}
+
+    session["logins"] = logins
+    session.permanent = True
+    activate(role)
 
     log_activity(user_id, role, "Logged in")
 
@@ -329,26 +348,6 @@ def signup(role):
     email = request.form.get("email", "")
     password = request.form.get("password", "")
 
-    if role == "staff":
-
-        expected = os.environ.get(
-            "CAMPUSQUEUE_STAFF_CODE", ""
-        )
-
-        given = request.form.get("code", "")
-
-        if not expected or not hmac.compare_digest(
-            given.encode(),
-            expected.encode()
-        ):
-
-            return show_auth(
-                role,
-                "signup",
-                "Wrong staff registration code.",
-                403
-            )
-
     try:
 
         user_id = register_user(
@@ -386,7 +385,7 @@ def login(role):
 
     if request.method == "GET":
 
-        if session.get("role") == role:
+        if activate(role) and account_is_active(role, session["user_id"]):
             return redirect(url_for(HOME_PAGES[role]))
 
         return show_auth(role, "login")
@@ -444,7 +443,7 @@ def admin_login():
 
     if request.method == "GET":
 
-        if session.get("role") == "admin":
+        if activate("admin") and account_is_active("admin", session["user_id"]):
             return redirect(url_for("admin"))
 
         return show_auth("admin", "login")
@@ -497,9 +496,7 @@ def admin_login():
 # ADMIN DASHBOARD
 # ==================================================
 
-@app.route("/admin")
-@admin_required
-def admin():
+def show_admin():
 
     connection = get_db_connection()
 
@@ -512,7 +509,7 @@ def admin():
         """).fetchall()
 
         staff_list = connection.execute("""
-            SELECT name, email, created_at
+            SELECT id, name, email, created_at, is_approved
             FROM staff
             ORDER BY id DESC
         """).fetchall()
@@ -554,11 +551,56 @@ def admin():
         students=students,
         staff_list=staff_list,
         activity=activity,
-        tokens=get_all_tokens()[:50],
-        staff_code=os.environ.get(
-            "CAMPUSQUEUE_STAFF_CODE", ""
-        )
+        tokens=get_all_tokens()[:50]
     )
+
+
+@app.route("/admin")
+@admin_required
+def admin():
+    return show_admin()
+
+
+# ==================================================
+# ADMIN: MANUALLY APPROVE STAFF
+# ==================================================
+
+@app.route("/admin/staff/<int:staff_id>/approve", methods=["POST"])
+@admin_required
+def admin_approve_staff(staff_id):
+
+    approved = approve_staff(staff_id)
+
+    if approved:
+        log_activity(
+            session["user_id"],
+            "admin",
+            "Approved staff account",
+            staff_id
+        )
+
+    return redirect(url_for("admin"))
+
+
+# ==================================================
+# STAFF: PENDING APPROVAL PAGE
+# ==================================================
+
+@app.route("/staff/approve")
+def staff_approve():
+
+    if (
+        not activate("staff")
+        or not account_is_active("staff", session["user_id"])
+    ):
+        return redirect(url_for("staff_login"))
+
+    user_id = session["user_id"]
+
+    if is_staff_approved(user_id):
+        return redirect(url_for("staff"))
+
+    return render_template("staff-approve.html")
 
 
 # ==================================================
@@ -568,15 +610,20 @@ def admin():
 @app.route("/logout", methods=["POST"])
 def logout():
 
-    if session.get("role"):
+    role = request.form.get("role")
 
-        log_activity(
-            session["user_id"],
-            session["role"],
-            "Logged out"
-        )
+    if role not in LOGIN_PAGES:
+        session.clear()
 
-    session.clear()
+    elif activate(role):
+        log_activity(session["user_id"], role, "Logged out")
+
+        logins = dict(session["logins"])
+        logins.pop(role)
+        session["logins"] = logins
+
+        for key in ("role", "user_id", "name"):
+            session.pop(key, None)
 
     return redirect(url_for("home"))
 
@@ -716,8 +763,6 @@ def api_book_token():
             "error": "Invalid priority."
         }), 400
 
-    # ---------- PRINT SHOP ----------
-
     if service_type == "print":
 
         try:
@@ -761,8 +806,6 @@ def api_book_token():
             "colour": colour
         }
 
-    # ---------- COLLEGE OFFICE ----------
-
     else:
 
         service = details.get("service")
@@ -788,8 +831,6 @@ def api_book_token():
             "service": service,
             "priority": priority
         }
-
-    # ---------- SAVE TOKEN ----------
 
     try:
 
@@ -915,20 +956,15 @@ def api_staff_next(prefix):
                 )
             }), 409
 
-        log_activity(
-            session["user_id"],
-            "staff",
-            "Called " + token["number"]
-        )
-
-        notify(
-            token["number"],
-            f"Token {token['number']} is called. Go to the counter."
-        )
-
-        notify_approaching(prefix)
-
         emit_queue_update(prefix)
+
+        # Baaki kaam background mein, taaki button jaldi respond kare
+        def after_call(staff_id, number):
+            log_activity(staff_id, "staff", "Called " + number)
+            notify(number, f"Token {number} is called. Go to the counter.")
+            notify_approaching(prefix)
+
+        socketio.start_background_task(after_call, session["user_id"], token["number"])
 
         return jsonify({
             "message": "Next token called successfully.",
@@ -967,7 +1003,7 @@ def api_staff_status(prefix):
 
     new_status = data.get("status")
 
-    if new_status not in ("Ready", "Completed"):
+    if new_status not in ("Ready", "Completed", "Skipped"):
 
         return jsonify({
             "error": "Invalid token status."
@@ -1002,21 +1038,18 @@ def api_staff_status(prefix):
             }), 409
 
         number = current["number"]
-
-        log_activity(
-            session["user_id"],
-            "staff",
-            f"Marked {number} {new_status}"
-        )
-
-        notify(
-            number,
-            f"Token {number} is ready."
-            if new_status == "Ready"
-            else f"Token {number} is completed."
-        )
-
         emit_queue_update(prefix)
+
+        def after_update(staff_id):
+            log_activity(staff_id, "staff", f"Marked {number} {new_status}")
+            text = {
+                "Ready": "is ready.",
+                "Completed": "is completed.",
+                "Skipped": "was skipped because you were not at the counter. Please visit staff."
+            }[new_status]
+            notify(number, f"Token {number} {text}")
+
+        socketio.start_background_task(after_update, session["user_id"])
 
         return jsonify({
             "message": "Token status updated successfully."
@@ -1068,7 +1101,7 @@ def api_notifications():
 
     return jsonify({
         "notifications": [
-            dict(row) for row in rows
+            {**row, "created_at": row["created_at"].astimezone(IST).strftime("%d %b %Y, %I:%M %p")} for row in rows
         ],
         "unread": unread
     })
@@ -1154,6 +1187,52 @@ def api_staff_notify():
 # ==================================================
 # CREATE ADMIN COMMAND
 # ==================================================
+
+@app.route("/api/staff/recall/<number>", methods=["POST"])
+@staff_required
+def api_staff_recall(number):
+
+    if not recall_token(number):
+        return jsonify({"error": "This token cannot be recalled."}), 409
+
+    log_activity(session["user_id"], "staff", "Recalled " + number)
+    emit_queue_update(number[0])
+    return jsonify({"message": "Token recalled."})
+
+
+@app.route("/api/tokens/<number>/file", methods=["POST"])
+@student_required
+def api_upload_file(number):
+
+    upload = request.files.get("file")
+    data = upload.read() if upload else b""
+    types = {b"%PDF": ".pdf", b"\x89PNG": ".png", b"\xff\xd8\xff": ".jpg"}
+    extension = next((e for start, e in types.items() if data.startswith(start)), None)
+
+    if not extension or len(data) > 10 * 1024 * 1024:
+        return jsonify({"error": "Upload a PDF, JPG or PNG up to 10 MB."}), 400
+
+    stem = secure_filename(upload.filename.rsplit(".", 1)[0]) or "document"
+
+    if not save_token_file(number, student_key(), stem[:80] + extension, data):
+        return jsonify({"error": "File cannot be added to this token."}), 404
+
+    emit_queue_update("P")
+    return jsonify({"message": "File uploaded."})
+
+
+@app.route("/api/staff/file/<number>")
+@staff_required
+def api_download_file(number):
+
+    row = get_token_file(number)
+
+    if not row:
+        return "File not found.", 404
+
+    return send_file(io.BytesIO(bytes(row["data"])),
+                     as_attachment=True, download_name=row["filename"])
+
 
 @app.cli.command("create-admin")
 def create_admin():

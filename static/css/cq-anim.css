@@ -1,0 +1,15 @@
+.cq-hero{position:relative;overflow:hidden;background-size:220% 220%!important;animation:cqbg 10s ease infinite alternate}
+.cq-hero>*{position:relative;z-index:1}
+@keyframes cqbg{from{background-position:0 0}to{background-position:100% 100%}}
+.cq-float{position:absolute!important;z-index:0!important;font-size:2.6rem;opacity:.55;pointer-events:none;animation:cqfloat 5s ease-in-out infinite alternate}
+@keyframes cqfloat{to{transform:translateY(-28px) rotate(14deg)}}
+.cq-line{position:relative;height:74px;width:min(560px,90%);margin:2rem auto 0;border-bottom:3px dashed rgba(255,255,255,.5);overflow:hidden}
+.cq-line span{position:absolute;bottom:8px;left:0;font-size:2rem;opacity:0;animation:cqwalk 8s linear infinite}
+.cq-line b{position:absolute;right:0;bottom:8px;font-size:2.4rem}
+@keyframes cqwalk{0%{left:0;opacity:0}10%,85%{opacity:1}100%{left:calc(100% - 80px);opacity:0}}
+.cq-steps{color:#fff;margin-top:.6rem;font-weight:600}
+.cq-hero a:hover{transform:translateY(-4px) scale(1.04);box-shadow:0 12px 28px rgba(0,0,0,.25)}
+.cq-hero a{transition:.2s}
+.cq-reveal{opacity:0;transform:translateY(40px);transition:opacity .7s,transform .7s}
+.cq-reveal.show{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.cq-hero,.cq-float,.cq-line span{animation:none}.cq-line{display:none}}

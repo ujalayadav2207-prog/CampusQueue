@@ -1,4 +1,4 @@
-﻿// Get the elements we need from the page
+// Get the elements we need from the page
 const serviceButtons = document.querySelectorAll(".service-option");
 const startMessage = document.getElementById("start-message");
 const printForm = document.getElementById("print-form");
@@ -79,6 +79,11 @@ printForm.addEventListener("submit", async function (event) {
   const priority = document.getElementById("priority").value;
 
   try {
+    const file = document.getElementById("print-file").files[0];
+    if (file && file.size > 10 * 1024 * 1024) {
+      throw new Error("File must be 10 MB or smaller.");
+    }
+
     const token = await createToken({
       serviceType: "print",
       priority: priority,
@@ -89,6 +94,19 @@ printForm.addEventListener("submit", async function (event) {
 
     printForm.reset();
     showToken(summary, token);
+
+    if (file) {
+      const form = new FormData();
+      form.append("file", file);
+      const result = await fetch(`/api/tokens/${token.number}/file`, {
+        method: "POST",
+        headers: { "X-CSRFToken": csrfToken },
+        body: form
+      });
+      summary.textContent += result.ok
+        ? "\nFile uploaded."
+        : "\nToken is booked, but the file was NOT uploaded. Please show it at the counter.";
+    }
 
   } catch (error) {
     summary.textContent = error.message;

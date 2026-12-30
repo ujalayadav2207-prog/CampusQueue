@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pending Approval | CampusQueue</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/booking.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+</head>
+<body>
+  <header class="booking-header">
+    <span class="logo">CampusQueue</span>
+    <form method="post" action="{{ url_for('logout') }}">
+<input type="hidden" name="role" value="staff">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="logout-btn">Logout</button>
+    </form>
+  </header>
+
+  <main class="auth-card">
+<h2 class="hello">Hello, {{ session.get('name', '') }} 👋</h2>
+    <h1>Account Pending Approval</h1>
+    <p>Your staff account has been registered successfully.</p>
+    <p>The administrator must approve your account before you can access the Staff Dashboard.</p>
+    <p>Please check again after the administrator approves your registration. No approval code or email is required.</p>
+  </main>
+<script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+</body>
+</html>

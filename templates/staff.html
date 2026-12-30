@@ -10,6 +10,7 @@
 
   <link rel="stylesheet" href="{{ url_for('static', filename='css/booking.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/staff.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
 </head>
 
 <body>
@@ -21,6 +22,7 @@
       <a href="{{ url_for('home') }}">&larr; Back to Home</a>
 
       <form method="POST" action="{{ url_for('logout') }}">
+<input type="hidden" name="role" value="staff">
         <input
           type="hidden"
           name="csrf_token"
@@ -35,6 +37,7 @@
   </header>
 
   <main class="booking-main">
+<h2 class="hello">Hello, {{ session.get('name', '') }} 👋</h2>
 
     <h1>Staff Dashboard</h1>
 
@@ -90,5 +93,6 @@
 
   <script src="{{ url_for('static', filename='js/notify.js') }}"></script>
 
+<script src="{{ url_for('static', filename='js/ui.js') }}"></script>
 </body>
 </html>

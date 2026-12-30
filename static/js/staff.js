@@ -1,4 +1,4 @@
-﻿const panels = document.querySelectorAll(".queue-panel[data-queue]");
+const panels = document.querySelectorAll(".queue-panel[data-queue]");
 
 // ---------- CSRF protection ----------
 
@@ -97,22 +97,30 @@ function orderQueue(tokens, prefix) {
     }
   }
 
-  return order;
+  return order.sort(function (a, b) {
+    return Number(Boolean(b.recalled)) - Number(Boolean(a.recalled));
+  });
 }
 
 // ---------- Staff API actions ----------
 
-async function callNext(prefix) {
-  try {
-    const response = await fetch(
-      `/api/staff/${prefix}/next`,
-      {
-        method: "POST",
-        headers: getHeaders()
-      }
-    );
+let busy = false;
 
-    const data = await response.json();
+async function sendAction(url, body) {
+  if (busy) return;
+  busy = true;
+
+  // Turant feedback, aur double click band
+  document.querySelectorAll(".queue-panel[data-queue] button").forEach(function (b) {
+    b.disabled = true;
+  });
+
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: getHeaders(Boolean(body)),
+      body: body ? JSON.stringify(body) : undefined
+    });
 
     if (response.status === 401 || response.status === 403) {
       window.location.href = "/staff/login";
@@ -120,47 +128,30 @@ async function callNext(prefix) {
     }
 
     if (!response.ok) {
-      throw new Error(data.error || "Unable to call next token.");
+      const data = await response.json();
+      throw new Error(data.error || "Action failed.");
     }
-
-    await showQueues();
-
   } catch (error) {
     alert(error.message);
-    await showQueues();
+  } finally {
+    busy = false;
   }
+
+  await showQueues();
 }
 
-async function updateCurrent(prefix, status) {
-  try {
-    const response = await fetch(
-      `/api/staff/${prefix}/status`,
-      {
-        method: "POST",
-        headers: getHeaders(true),
-        body: JSON.stringify({
-          status: status
-        })
-      }
-    );
+function callNext(prefix) {
+  sendAction(`/api/staff/${prefix}/next`);
+}
 
-    const data = await response.json();
+function updateCurrent(prefix, status) {
+  sendAction(`/api/staff/${prefix}/status`, { status: status });
+}
 
-    if (response.status === 401 || response.status === 403) {
-      window.location.href = "/staff/login";
-      return;
-    }
-
-    if (!response.ok) {
-      throw new Error(data.error || "Unable to update token.");
-    }
-
-    await showQueues();
-
-  } catch (error) {
-    alert(error.message);
-    await showQueues();
-  }
+function addFileLink(parent, token) {
+  if (!token.hasFile) return;
+  const link = addElement(parent, "a", " Download file");
+  link.href = `/api/staff/file/${token.number}`;
 }
 
 // ---------- Create HTML elements ----------
@@ -190,6 +181,7 @@ function addButton(parent, text, enabled, onClick) {
 async function showQueues() {
   try {
     const tokens = await getTokens();
+    if (busy) return;
 
     panels.forEach(function (panel) {
       const prefix = panel.dataset.queue;
@@ -240,16 +232,29 @@ async function showQueues() {
         }
       );
 
+      if (current) {
+        addButton(actions, "Not Present", true, function () {
+          updateCurrent(prefix, "Skipped");
+        });
+        addFileLink(panel, current);
+      }
+
       addElement(panel, "p", `Waiting: ${waiting.length}`);
 
       const list = addElement(panel, "ul", "");
 
       waiting.forEach(function (token) {
-        addElement(
-          list,
-          "li",
-          `${token.number} - ${token.service} (${token.priority})`
-        );
+        const item = addElement(list, "li", `${token.number} - ${token.service} (${token.priority})`);
+        addFileLink(item, token);
+      });
+
+      tokens.filter(function (t) {
+        return t.number.startsWith(prefix) && t.status === "Skipped";
+      }).forEach(function (t) {
+        const row = addElement(panel, "p", `${t.number} skipped `);
+        addButton(row, "Recall", true, function () {
+          sendAction(`/api/staff/recall/${t.number}`);
+        });
       });
     });
 
