@@ -74,7 +74,7 @@
           name="password"
           required
           {% if mode == 'signup' %}
-            minlength="12"
+            minlength="8"
             autocomplete="new-password"
           {% else %}
             autocomplete="current-password"
@@ -118,4 +118,5 @@
 <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
 </body>
 </html>
+
 
