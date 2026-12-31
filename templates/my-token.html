@@ -27,14 +27,14 @@
     <section class="notes">
       <h2>Notifications <span id="note-count" class="note-count" hidden></span></h2>
       <button type="button" id="mark-read">Mark all as read</button>
-      <ul id="note-list"></ul>
+      <ul id="note-list"><li class="empty-state">Loading notifications...</li></ul>
     </section>
 
     <h1>My Tokens</h1>
     <p>Check your place in the queue.</p>
     <label for="walk">Minutes you need to walk to the counter</label>
     <input type="number" id="walk" min="0" max="60" value="5">
-    <div id="token-list" class="token-list"></div>
+    <div id="token-list" class="token-list"><p class="empty-state">Loading your tokens...</p></div>
     <p><a href="{{ url_for('booking') }}">Book a new token</a></p>
   </main>
 

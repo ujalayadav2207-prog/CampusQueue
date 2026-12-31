@@ -20,7 +20,12 @@
       <a href="#services">Services</a>
       <a href="#how">How it Works</a>
       <a href="{{ url_for('my_token') }}">My Token</a>
+{% set student = session.get('logins', {}).get('student') %}
+      {% if student %}
+      <a href="{{ url_for('my_token') }}">&#128075; {{ student.get('name', 'Student') }}</a>
+      {% else %}
       <a href="{{ url_for('student_login') }}">Student Login</a>
+      {% endif %}
       <a href="{{ url_for('admin_login') }}">Admin</a>
       <a href="{{ url_for('staff_login') }}" class="staff-link">Staff Login</a>
     </nav>
