@@ -5,8 +5,8 @@
   const csrf = document.querySelector('meta[name="csrf-token"]').content;
 
   let notesInFlight = false;
-  async function showNotifications() {
-    if (notesInFlight || document.hidden) return;
+  async function showNotifications(force) {
+    if (notesInFlight || (document.hidden && !force)) return;
     notesInFlight = true;
     try {
     const response = await fetch("/api/notifications");
@@ -45,14 +45,14 @@
       method: "POST",
       headers: { "X-CSRFToken": csrf }
     });
-    showNotifications();
+    showNotifications(true);
   });
 
-  showNotifications();
+  showNotifications(true);
   setInterval(showNotifications, 15000);
 
   // Refresh immediately when the tab becomes visible again
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) showNotifications();
+    if (!document.hidden) showNotifications(true);
   });
 })();

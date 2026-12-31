@@ -27,7 +27,7 @@ async function getMyTokens() {
   }
 
   const data = await response.json();
-  return data.tokens;
+  return data.tokens || [];
 }
 
 // Public queue data for queue calculations
@@ -39,7 +39,7 @@ async function getAllTokens() {
   }
 
   const data = await response.json();
-  return data.tokens;
+  return data.tokens || [];
 }
 
 // ---------- Queue logic ----------
@@ -159,7 +159,7 @@ async function cancelToken(number) {
       );
     }
 
-    await showTokens();
+    await showTokens(true);
 
   } catch (error) {
     alert(error.message);
@@ -174,7 +174,7 @@ walkInput.value = localStorage.getItem("campusQueueWalk") || 5;
 
 walkInput.addEventListener("input", function () {
   localStorage.setItem("campusQueueWalk", walkInput.value);
-  showTokens();
+  showTokens(true);
 });
 
 // ---------- Alerts ----------
@@ -189,8 +189,8 @@ function addAlert(card, type, text) {
 // ---------- Display tokens ----------
 
 let tokensInFlight = false;
-async function showTokens() {
-  if (tokensInFlight || document.hidden) return;
+async function showTokens(force) {
+  if (tokensInFlight || (document.hidden && !force)) return;
   tokensInFlight = true;
   try {
     const tokens = await getMyTokens();
@@ -269,11 +269,11 @@ async function showTokens() {
 
 // ---------- Refresh tokens across devices ----------
 
-showTokens();
+showTokens(true);
 
 setInterval(showTokens, 15000);
 
 // Refresh immediately when the tab becomes visible again
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) showTokens();
+  if (!document.hidden) showTokens(true);
 });
