@@ -104,7 +104,13 @@ function orderQueue(tokens, prefix) {
     }
   }
 
-  return order;
+  // Recalled first; fairness position breaks ties (same in all views)
+  return order
+    .map(function (token, index) { return { token: token, index: index }; })
+    .sort(function (a, b) {
+      return (Number(Boolean(b.token.recalled)) - Number(Boolean(a.token.recalled))) || (a.index - b.index);
+    })
+    .map(function (entry) { return entry.token; });
 }
 
 function peopleAhead(tokens, number) {
@@ -204,6 +210,9 @@ async function showTokens() {
       addLine(card, "h2", token.number);
       addLine(card, "p", `${token.service} (${token.priority})`);
       addLine(card, "p", `Status: ${token.status}`);
+      if (token.service === "Print Shop" && token.price != null) {
+        addLine(card, "p", `${token.pages} pages x ${token.copies} copies, ${token.colour} - \u20B9${token.price}`);
+      }
 
       if (token.status === "Serving") {
         addAlert(card, "go", "It is your turn. Please go to the counter.");

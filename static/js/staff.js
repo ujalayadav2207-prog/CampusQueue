@@ -38,6 +38,12 @@ async function getTokens() {
 
 // ---------- Queue logic ----------
 
+function printDetails(token) {
+  if (!token || token.service !== "Print Shop") return "";
+  const price = token.price == null ? "" : `, \u20B9${token.price}`;
+  return ` (${token.pages} pages x ${token.copies} copies, ${token.colour}${price})`;
+}
+
 function currentToken(tokens, prefix) {
   return tokens.find(function (token) {
     return token.number.startsWith(prefix) &&
@@ -97,9 +103,13 @@ function orderQueue(tokens, prefix) {
     }
   }
 
-  return order.sort(function (a, b) {
-    return Number(Boolean(b.recalled)) - Number(Boolean(a.recalled));
-  });
+  // Recalled first; fairness position breaks ties (same in all views)
+  return order
+    .map(function (token, index) { return { token: token, index: index }; })
+    .sort(function (a, b) {
+      return (Number(Boolean(b.token.recalled)) - Number(Boolean(a.token.recalled))) || (a.index - b.index);
+    })
+    .map(function (entry) { return entry.token; });
 }
 
 // ---------- Staff API actions ----------
@@ -127,9 +137,14 @@ async function sendAction(url, body) {
       return;
     }
 
+    const data = await response.json().catch(function () { return {}; });
+
     if (!response.ok) {
-      const data = await response.json();
       throw new Error(data.error || "Action failed.");
+    }
+
+    if (data.status === "cancelled" && data.message) {
+      alert(data.message);
     }
   } catch (error) {
     alert(error.message);
@@ -201,7 +216,7 @@ async function showQueues() {
         panel,
         "p",
         current
-          ? `${current.number} - ${current.status}`
+          ? `${current.number} - ${current.status}${printDetails(current)}`
           : "Counter is free",
         "now-serving"
       );
@@ -247,14 +262,14 @@ async function showQueues() {
       const list = addElement(panel, "ul", "");
 
       waiting.forEach(function (token) {
-        const item = addElement(list, "li", `${token.number} - ${token.service} (${token.priority})`);
+        const item = addElement(list, "li", `${token.number} - ${token.service} (${token.priority})${printDetails(token)}`);
         addFileLink(item, token);
       });
 
       tokens.filter(function (t) {
         return t.number.startsWith(prefix) && t.status === "Skipped";
       }).forEach(function (t) {
-        const row = addElement(panel, "p", `${t.number} skipped `);
+        const row = addElement(panel, "p", `${t.number} skipped (recalls ${t.recall_count || 0}/3) `);
         addButton(row, "Recall", true, function () {
           sendAction(`/api/staff/recall/${t.number}`);
         });

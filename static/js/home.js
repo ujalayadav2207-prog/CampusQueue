@@ -95,7 +95,13 @@
       }
     }
 
-    return ordered;
+    // Recalled first; fairness position breaks ties (same in all views)
+    return ordered
+      .map(function (token, index) { return { token: token, index: index }; })
+      .sort(function (a, b) {
+        return (Number(Boolean(b.token.recalled)) - Number(Boolean(a.token.recalled))) || (a.index - b.index);
+      })
+      .map(function (entry) { return entry.token; });
   }
 
   // Create an HTML element safely
