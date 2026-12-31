@@ -19,6 +19,8 @@ from flask import (
 )
 
 from flask_wtf.csrf import CSRFProtect, CSRFError
+import psycopg
+from psycopg_pool import PoolTimeout
 from flask_socketio import SocketIO, join_room
 
 from werkzeug.utils import secure_filename
@@ -30,6 +32,8 @@ from database import (
     init_db,
     get_db_connection,
     get_all_tokens,
+    get_active_tokens,
+    account_access,
     get_student_tokens,
     book_token,
     cancel_token,
@@ -94,6 +98,15 @@ def handle_csrf_error(e):
     return "CSRF validation failed. Check the server terminal.", 400
 
 
+@app.errorhandler(PoolTimeout)
+@app.errorhandler(psycopg.OperationalError)
+def handle_db_unavailable(e):
+    app.logger.error("Database unavailable: %s", e)
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Server busy. Please try again in a moment."}), 503
+    return "Server busy. Please try again in a moment.", 503
+
+
 socketio = SocketIO(app, async_mode="threading")
 
 init_db()
@@ -113,10 +126,11 @@ def handle_socket_connect(auth=None):
 
     for role, user in session.get("logins", {}).items():
 
-        if not account_is_active(role, user["id"]):
+        active, approved = account_access(role, user["id"])
+        if not active:
             continue
 
-        if role == "staff" and not is_staff_approved(user["id"]):
+        if role == "staff" and not approved:
             continue
 
         join_room("queue_updates")
@@ -214,7 +228,7 @@ def notify(token_number, message, once=False):
 def notify_approaching(prefix):
 
     tokens = [
-        token for token in get_all_tokens()
+        token for token in get_active_tokens()
         if token["number"].startswith(prefix + "-")
     ]
 
@@ -238,10 +252,12 @@ def role_required(role):
         @wraps(function)
         def decorated_function(*args, **kwargs):
 
-            if (
-                not activate(role)
-                or not account_is_active(role, session["user_id"])
-            ):
+            if not activate(role):
+                active, approved = False, None
+            else:
+                active, approved = account_access(role, session["user_id"])
+
+            if not active:
 
                 if request.path.startswith("/api/"):
                     return jsonify({
@@ -250,10 +266,7 @@ def role_required(role):
 
                 return redirect(url_for(LOGIN_PAGES[role]))
 
-            if (
-                role == "staff"
-                and not is_staff_approved(session["user_id"])
-            ):
+            if role == "staff" and not approved:
 
                 if request.path.startswith("/api/"):
                     return jsonify({
@@ -384,7 +397,7 @@ def signup(role):
     return redirect(url_for(HOME_PAGES[role]))
 
 
-def login(role):
+def _login(role):
 
     if request.method == "GET":
 
@@ -417,6 +430,15 @@ def login(role):
     return redirect(url_for(HOME_PAGES[role]))
 
 
+def login(role):
+    try:
+        return _login(role)
+    except (PoolTimeout, psycopg.OperationalError):
+        app.logger.exception("Login database unavailable")
+        return show_auth(role, "login",
+                         "Server busy. Please try again in a moment.", 503)
+
+
 @app.route("/student/signup", methods=["GET", "POST"])
 def student_signup():
     return signup("student")
@@ -441,8 +463,7 @@ def staff_login():
 # ADMIN LOGIN
 # ==================================================
 
-@app.route("/admin/login", methods=["GET", "POST"])
-def admin_login():
+def _admin_login():
 
     if request.method == "GET":
 
@@ -493,6 +514,16 @@ def admin_login():
     )
 
     return redirect(url_for("admin"))
+
+
+@app.route("/admin/login", methods=["GET", "POST"])
+def admin_login():
+    try:
+        return _admin_login()
+    except (PoolTimeout, psycopg.OperationalError):
+        app.logger.exception("Admin login database unavailable")
+        return show_auth("admin", "login",
+                         "Server busy. Please try again in a moment.", 503)
 
 
 # ==================================================
@@ -554,7 +585,7 @@ def show_admin():
         students=students,
         staff_list=staff_list,
         activity=activity,
-        tokens=get_all_tokens()[:50]
+        tokens=get_all_tokens(50)
     )
 
 
@@ -592,15 +623,14 @@ def admin_approve_staff(staff_id):
 @app.route("/staff/approve")
 def staff_approve():
 
-    if (
-        not activate("staff")
-        or not account_is_active("staff", session["user_id"])
-    ):
+    if not activate("staff"):
         return redirect(url_for("staff_login"))
 
-    user_id = session["user_id"]
+    active, approved = account_access("staff", session["user_id"])
+    if not active:
+        return redirect(url_for("staff_login"))
 
-    if is_staff_approved(user_id):
+    if approved:
         return redirect(url_for("staff"))
 
     return render_template("staff-approve.html")
@@ -650,7 +680,7 @@ def api_queue_board():
 
     try:
 
-        tokens = get_all_tokens()
+        tokens = get_active_tokens()
 
         public_tokens = []
 
@@ -692,7 +722,7 @@ def api_get_tokens():
     try:
 
         return jsonify({
-            "tokens": get_all_tokens()
+            "tokens": get_active_tokens()
         })
 
     except Exception:
@@ -1016,7 +1046,7 @@ def api_staff_status(prefix):
 
         current = next(
             (
-                token for token in get_all_tokens()
+                token for token in get_active_tokens()
                 if token["number"].startswith(prefix + "-")
                 and token["status"] in ("Serving", "Ready")
             ),

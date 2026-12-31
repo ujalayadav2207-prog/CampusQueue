@@ -1,5 +1,4 @@
-﻿
-import os
+﻿import os
 import threading
 import time
 from datetime import datetime, timezone
@@ -32,8 +31,9 @@ def _get_pool(database_url):
             _pool = ConnectionPool(
                 database_url,
                 kwargs={"row_factory": dict_row},
-                min_size=0,
+                min_size=1,
                 max_size=10,
+                timeout=5,
                 max_idle=240, check=ConnectionPool.check_connection,
             )
     return _pool
@@ -257,13 +257,31 @@ def create_token(token):
         )
 
 
-def get_all_tokens():
+def get_all_tokens(limit=200):
 
     with get_db_connection() as connection:
 
         return connection.execute(
             'SELECT t.*, EXISTS (SELECT 1 FROM token_files f WHERE f.token_id = t.id) AS "hasFile" '
-            "FROM tokens t ORDER BY t.id DESC"
+            "FROM tokens t ORDER BY t.id DESC LIMIT %s",
+            (limit,),
+        ).fetchall()
+
+
+def get_active_tokens():
+    """Active tokens (any date) + today's tokens for staff report.
+    Avoids full-history scan on polled endpoints."""
+    today = datetime.now(timezone.utc).date().isoformat()
+
+    with get_db_connection() as connection:
+
+        return connection.execute(
+            'SELECT t.*, EXISTS (SELECT 1 FROM token_files f WHERE f.token_id = t.id) AS "hasFile" '
+            "FROM tokens t "
+            "WHERE t.status IN ('Waiting', 'Serving', 'Ready', 'Skipped') "
+            'OR t."createdAt" LIKE %s '
+            "ORDER BY t.id DESC LIMIT 500",
+            (today + "%",),
         ).fetchall()
 
 
@@ -848,6 +866,22 @@ def is_staff_approved(staff_id):
         ).fetchone()
 
     return bool(row and row["is_approved"])
+
+
+def account_access(role, user_id):
+    """One query: returns (is_active, is_approved_or_None)."""
+    if not user_id:
+        return (False, None)
+    if role == "staff":
+        with get_db_connection() as connection:
+            row = connection.execute(
+                "SELECT is_active, is_approved FROM staff WHERE id = %s",
+                (user_id,),
+            ).fetchone()
+        if not row:
+            return (False, False)
+        return (bool(row["is_active"]), bool(row["is_approved"]))
+    return (account_is_active(role, user_id), None)
 
 
 # ==================================================
