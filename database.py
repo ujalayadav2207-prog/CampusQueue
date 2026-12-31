@@ -49,7 +49,7 @@ def _get_pool(database_url):
         if _pool is None:
             _pool = ConnectionPool(
                 database_url,
-                kwargs={"row_factory": dict_row},
+                kwargs={"row_factory": dict_row, "prepare_threshold": None},
                 min_size=1,
                 max_size=10,
                 timeout=5,
