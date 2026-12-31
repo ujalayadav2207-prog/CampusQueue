@@ -34,7 +34,7 @@ def _get_pool(database_url):
                 kwargs={"row_factory": dict_row},
                 min_size=0,
                 max_size=10,
-                max_idle=240,
+                max_idle=240, check=ConnectionPool.check_connection,
             )
     return _pool
 
