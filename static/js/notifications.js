@@ -20,7 +20,8 @@
 
     if (data.notifications.length === 0) {
       const empty = document.createElement("li");
-      empty.textContent = "No notifications yet.";
+      empty.className = "empty-state";
+      empty.textContent = "No notifications yet. Updates about your tokens will appear here.";
       list.appendChild(empty);
     }
 

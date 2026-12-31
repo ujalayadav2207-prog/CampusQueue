@@ -1,12 +1,18 @@
 document.querySelectorAll('input[type="password"]').forEach(function (input) {
-  var show = document.createElement('label');
-  var box = document.createElement('input');
-  box.type = 'checkbox';
-  box.onchange = function () { input.type = box.checked ? 'text' : 'password'; };
-  show.append(box, ' Show password');
   var caps = document.createElement('small');
   caps.className = 'caps';
-  input.after(show, caps);
+  // Pages with an eye button already have a show-password control;
+  // adding a checkbox too duplicates it and squeezes the input.
+  if (document.querySelector('.eye')) {
+    (input.closest('.password-row') || input).after(caps);
+  } else {
+    var show = document.createElement('label');
+    var box = document.createElement('input');
+    box.type = 'checkbox';
+    box.onchange = function () { input.type = box.checked ? 'text' : 'password'; };
+    show.append(box, ' Show password');
+    input.after(show, caps);
+  }
   input.addEventListener('keyup', function (e) {
     caps.textContent = e.getModifierState && e.getModifierState('CapsLock') ? ' Caps Lock is ON' : '';
   });

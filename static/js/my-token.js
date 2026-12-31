@@ -199,7 +199,13 @@ async function showTokens(force) {
     tokenList.innerHTML = "";
 
     if (tokens.length === 0) {
-      addLine(tokenList, "p", "You have no tokens yet.");
+      const empty = document.createElement("p");
+      empty.className = "empty-state";
+      empty.textContent = "You have no tokens yet.";
+      const hint = document.createElement("small");
+      hint.textContent = " Book your first token and it will appear here.";
+      empty.appendChild(hint);
+      tokenList.appendChild(empty);
       return;
     }
 
