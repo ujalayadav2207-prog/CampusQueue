@@ -2,7 +2,7 @@
 import json, os, threading, time, urllib.request
 from flask import render_template, request, current_app
 from itsdangerous import URLSafeTimedSerializer, BadData
-from werkzeug.security import generate_password_hash
+from werkzeug.security import generate_password_hash, check_password_hash
 from database import get_db_connection
 
 TABLES = {"student": "students", "staff": "staff", "admin": "admins"}
@@ -63,7 +63,20 @@ def register_password_reset(app):
         password = request.form.get("password", "")
         if len(password) < 8 or password != request.form.get("confirm"):
             return _page(role, "new", "Use at least 8 characters and type it the same twice.", 400)
+        # Persist the new hash explicitly, then verify the value read back from
+        # PostgreSQL before telling the user the reset succeeded.
+        new_hash = generate_password_hash(password)
         with get_db_connection() as db:
-            db.execute(f"UPDATE {TABLES[role]} SET password_hash = %s WHERE id = %s",
-                       (generate_password_hash(password), user_id))
-        return _page(role, "done", "Password changed. You can log in now.")
+            row = db.execute(
+                f"UPDATE {TABLES[role]} SET password_hash = %s "
+                "WHERE id = %s AND is_active = TRUE "
+                "RETURNING password_hash",
+                (new_hash, user_id),
+            ).fetchone()
+            db.commit()
+
+        if not row or not check_password_hash(row["password_hash"], password):
+            app.logger.error("Password reset verification failed for role=%s", role)
+            return _page(role, "new", "The password could not be saved. Please try again.", 500)
+
+        return _page(role, "done", "Password changed and verified. You can log in now.")
