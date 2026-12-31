@@ -178,7 +178,10 @@ function addButton(parent, text, enabled, onClick) {
 
 // ---------- Display queues ----------
 
+let queuesInFlight = false;
 async function showQueues() {
+  if (queuesInFlight || document.hidden) return;
+  queuesInFlight = true;
   try {
     const tokens = await getTokens();
     if (busy) return;
@@ -269,6 +272,8 @@ async function showQueues() {
         alert(error.message);
       }
     }
+  } finally {
+    queuesInFlight = false;
   }
 }
 
@@ -327,4 +332,9 @@ function showReport(tokens) {
 showQueues();
 
 // Temporary refresh until real-time updates are implemented.
-setInterval(showQueues, 10000);
+setInterval(showQueues, 15000);
+
+// Refresh immediately when the tab becomes visible again
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) showQueues();
+});

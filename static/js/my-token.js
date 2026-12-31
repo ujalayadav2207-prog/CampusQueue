@@ -182,7 +182,10 @@ function addAlert(card, type, text) {
 
 // ---------- Display tokens ----------
 
+let tokensInFlight = false;
 async function showTokens() {
+  if (tokensInFlight || document.hidden) return;
+  tokensInFlight = true;
   try {
     const tokens = await getMyTokens();
     const allTokens = await getAllTokens();
@@ -250,6 +253,8 @@ async function showTokens() {
   } catch (error) {
     tokenList.innerHTML = "";
     addLine(tokenList, "p", error.message);
+  } finally {
+    tokensInFlight = false;
   }
 }
 
@@ -257,4 +262,9 @@ async function showTokens() {
 
 showTokens();
 
-setInterval(showTokens, 10000);
+setInterval(showTokens, 15000);
+
+// Refresh immediately when the tab becomes visible again
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) showTokens();
+});

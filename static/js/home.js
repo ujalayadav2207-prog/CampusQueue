@@ -184,7 +184,10 @@
   }
 
   // Fetch and refresh both queues
+  let boardInFlight = false;
   async function showBoard() {
+    if (boardInFlight || document.hidden) return;
+    boardInFlight = true;
     try {
       const tokens = await getTokens();
 
@@ -207,6 +210,8 @@
           );
         }
       });
+    } finally {
+      boardInFlight = false;
     }
   }
 
@@ -214,7 +219,12 @@
   showBoard();
 
   // Refresh every 5 seconds
-  setInterval(showBoard, 5000);
+  setInterval(showBoard, 12000);
+
+  // Refresh immediately when the tab becomes visible again
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) showBoard();
+  });
 
   // Refresh when another browser tab changes
   window.addEventListener("storage", showBoard);

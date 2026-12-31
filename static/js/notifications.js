@@ -1,10 +1,14 @@
-// Student notifications (checked every 5 seconds)
+// Student notifications (checked every 15 seconds)
 (() => {
   const list = document.getElementById("note-list");
   const count = document.getElementById("note-count");
   const csrf = document.querySelector('meta[name="csrf-token"]').content;
 
+  let notesInFlight = false;
   async function showNotifications() {
+    if (notesInFlight || document.hidden) return;
+    notesInFlight = true;
+    try {
     const response = await fetch("/api/notifications");
     if (!response.ok) return;
 
@@ -31,6 +35,9 @@
       item.appendChild(time);
       list.appendChild(item);
     });
+    } finally {
+      notesInFlight = false;
+    }
   }
 
   document.getElementById("mark-read").addEventListener("click", async function () {
@@ -42,5 +49,10 @@
   });
 
   showNotifications();
-  setInterval(showNotifications, 5000);
+  setInterval(showNotifications, 15000);
+
+  // Refresh immediately when the tab becomes visible again
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) showNotifications();
+  });
 })();
