@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/cq-pro.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/cq-dino.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/redesign.css') }}">
 </head>
 <body>
   <header class="navbar">
@@ -40,8 +41,8 @@
       <h2>Live Queue Board</h2>
       <p class="sub">See how busy each counter is before you go.</p>
       <div class="grid">
-        <article class="card board" data-queue="P"><h3>&#128424;&#65039; Print Shop</h3></article>
-        <article class="card board" data-queue="O"><h3>&#127970; College Office</h3></article>
+        <article class="card board" data-queue="P"><h3>Print Shop</h3></article>
+        <article class="card board" data-queue="O"><h3>College Office</h3></article>
       </div>
     </section>
 
@@ -50,12 +51,12 @@
       <p class="sub">Choose a service and get your token in minutes.</p>
       <div class="grid">
         <article class="card">
-          <h3>&#128424;&#65039; Print Shop</h3>
+          <h3>Print Shop</h3>
           <p>Enter your printing details, see an estimated price and reserve your place.</p>
           <a href="{{ url_for('booking', service='print') }}" class="card-link">Book Printing &rarr;</a>
         </article>
         <article class="card">
-          <h3>&#127970; College Office</h3>
+          <h3>College Office</h3>
           <p>Admission, fees, exam forms, hall tickets, ID cards and certificates, with a document checklist.</p>
           <a href="{{ url_for('booking', service='office') }}" class="card-link">Visit Office &rarr;</a>
         </article>

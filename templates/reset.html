@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reset password | CampusQueue</title>
+  {% for f in ['booking','auth','theme'] %}<link rel="stylesheet" href="{{ url_for('static', filename='css/' + f + '.css') }}">{% endfor %}
+</head>
+<body>
+  <header class="booking-header"><span class="logo">CampusQueue</span><a href="{{ url_for('home') }}">Back to Home</a></header>
+  <main class="auth-card">
+    <h1>Reset password</h1>
+    {% if message %}<p role="status">{{ message }}</p>{% endif %}
+    {% if step != 'done' %}
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if step == 'ask' %}
+        <label for="account">{{ 'Username' if role == 'admin' else 'Email' }}</label>
+        <input id="account" name="account" type="{{ 'text' if role == 'admin' else 'email' }}" required>
+        <button class="auth-submit">Email me a reset link</button>
+      {% else %}
+        <label for="password">New password</label>
+        <input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required>
+        <label for="confirm">Type it again</label>
+        <input id="confirm" name="confirm" type="password" minlength="8" autocomplete="new-password" required>
+        <button class="auth-submit">Change password</button>
+      {% endif %}
+    </form>
+    {% endif %}
+    <p><a href="{{ url_for(role + '_login') }}">Back to login</a></p>
+  </main>
+</body>
+</html>

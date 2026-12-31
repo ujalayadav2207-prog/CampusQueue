@@ -1,0 +1,22 @@
+/* Lower homepage: same navy glass look as the hero. Loaded last. */
+html body main:not(#_):not(#__) .section{max-width:1100px;text-align:left;padding:64px 24px 0}
+html body main:not(#_):not(#__) .section h2{font-size:clamp(1.6rem,3vw,2.1rem);color:#fff}
+html body main:not(#_):not(#__) .sub{color:#b8c4e8}
+html body main:not(#_):not(#__) .section .card{background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:18px!important;box-shadow:none!important;color:#e8edff;transform:none}
+html body main:not(#_):not(#__) .section .card :is(h3,h4,p,li,.serving){color:#e8edff!important}
+/* live board: compact, no photos */
+html body main:not(#_):not(#__) #live article.card.board{padding:22px 24px!important}
+html body main:not(#_):not(#__) #live article.card.board::before{display:none!important}
+html body main:not(#_):not(#__) #live .board :is(a,.card-link){display:none!important}
+/* services: photos stay, panel turns dark */
+html body main:not(#_):not(#__) #services article.card{padding:0 0 24px!important;text-align:left}
+html body main:not(#_):not(#__) #services article.card::before{height:190px;border-bottom:0!important}
+html body main:not(#_):not(#__) #services article.card :is(h3,p){padding:0 24px}
+html body main:not(#_):not(#__) #services article.card a{margin:18px 24px 0;background:linear-gradient(90deg,#7c3aed,#06b6d4)!important;color:#fff!important;box-shadow:none!important}
+/* how it works: a real timeline, no blurry banner */
+html body main:not(#_):not(#__) #how h2::after{display:none!important}
+html body main:not(#_):not(#__) #how .grid{gap:0;border-top:2px solid rgba(103,232,249,.35)}
+html body main:not(#_):not(#__) #how article.card{background:none!important;border:0!important;text-align:left;padding:0 24px 0 0!important}
+html body main:not(#_):not(#__) #how .card b{margin:-21px 0 12px;background:#22d3ee;color:#0b1240;text-align:center}
+@media(max-width:760px){html body main:not(#_):not(#__) #how .grid{border-top:0;gap:34px;margin-top:48px}}
+html body main:not(#_):not(#__):not(#___) .section article.card :is(h3,h4,p,li,.serving){color:#e8edff!important;-webkit-text-fill-color:#e8edff!important}

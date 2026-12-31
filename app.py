@@ -1,4 +1,4 @@
-﻿
+
 import os
 import io
 import getpass
@@ -97,6 +97,9 @@ def handle_csrf_error(e):
 socketio = SocketIO(app, async_mode="threading")
 
 init_db()
+
+from password_reset import register_password_reset
+register_password_reset(app)
 
 
 # ==================================================
