@@ -15,6 +15,25 @@ ROLE_TABLES = {
     "staff": "staff"
 }
 
+# Server-side print rates (rupees per page). Browser values are never trusted.
+PRINT_RATES = {"Black and White": 2, "Colour": 10}
+MAX_RECALLS = 3
+
+
+def calculate_print_price(pages, copies, colour):
+    """Strict validation + price. Rejects bool/float/str."""
+    if type(pages) is not int or type(copies) is not int:
+        raise ValueError("Pages and copies must be whole numbers.")
+    if not 1 <= pages <= 500 or not 1 <= copies <= 100:
+        raise ValueError("Invalid pages or copies.")
+    if colour not in PRINT_RATES:
+        raise ValueError("Invalid colour type.")
+    return pages * copies * PRINT_RATES[colour]
+
+
+def can_recall(recall_count):
+    return type(recall_count) is int and 0 <= recall_count < MAX_RECALLS
+
 
 # ==================================================
 # DATABASE CONNECTION
@@ -201,6 +220,8 @@ def init_db():
         """,
 
         "ALTER TABLE tokens ADD COLUMN IF NOT EXISTS recalled BOOLEAN NOT NULL DEFAULT FALSE",
+        "ALTER TABLE tokens ADD COLUMN IF NOT EXISTS price INTEGER",
+        "ALTER TABLE tokens ADD COLUMN IF NOT EXISTS recall_count INTEGER NOT NULL DEFAULT 0",
 
         """
         CREATE TABLE IF NOT EXISTS token_files (
@@ -390,8 +411,10 @@ def order_waiting(tokens):
             order.append(urgent.pop(0))
             streak += 1
 
-    # Recalled students go first
-    return sorted(order, key=lambda t: not t.get("recalled"))
+    # Recalled first; fairness position breaks ties (same in all views)
+    return [t for _, t in sorted(
+        enumerate(order),
+        key=lambda pair: (not pair[1].get("recalled"), pair[0]))]
 
 
 
@@ -477,10 +500,10 @@ def book_token(
                 """
                 INSERT INTO tokens (
                     number, service, priority, status, pages, copies, colour,
-                    "waitMinutes", "createdAt", "calledAt", student_id,
+                    price, "waitMinutes", "createdAt", "calledAt", student_id,
                     student_account_id
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 (
                     token["number"],
@@ -490,6 +513,7 @@ def book_token(
                     token.get("pages"),
                     token.get("copies"),
                     token.get("colour"),
+                    token.get("price"),
                     token["waitMinutes"],
                     token["createdAt"],
                     token["calledAt"],
@@ -546,7 +570,7 @@ def call_next_token(prefix):
             cursor = connection.execute(
                 """
                 UPDATE tokens
-                SET status = 'Serving',
+                SET status = 'Serving', recalled = FALSE,
                     "calledAt" = %s
                 WHERE number = %s
                 AND status = 'Waiting'
@@ -558,6 +582,7 @@ def call_next_token(prefix):
                 return None
 
             next_token["status"] = "Serving"
+            next_token["recalled"] = False
             next_token["calledAt"] = called_at
 
             return next_token
@@ -614,7 +639,7 @@ def update_current_token(prefix, new_status):
             cursor = connection.execute(
                 """
                 UPDATE tokens
-                SET status = %s,
+                SET status = %s, recalled = FALSE,
                     completed_at = %s
                 WHERE number = %s
                 """,
@@ -908,12 +933,24 @@ def approve_staff(staff_id):
 
 
 def recall_token(number):
-    with get_db_connection() as connection:
-        cursor = connection.execute(
-            "UPDATE tokens SET status = 'Waiting', recalled = TRUE "
-            "WHERE number = %s AND status = 'Skipped'", (number,))
-        return cursor.rowcount > 0
+    """One atomic UPDATE: recall if chances remain, else auto-cancel.
 
+    Returns "recalled", "cancelled", or None (not a skipped token).
+    The single statement takes the row lock, so concurrent requests
+    serialise and can never exceed MAX_RECALLS.
+    """
+    with get_db_connection() as connection:
+        row = connection.execute(
+            "UPDATE tokens SET "
+            "status = CASE WHEN recall_count < %s THEN 'Waiting' ELSE 'Cancelled' END, "
+            "recalled = (recall_count < %s), "
+            "recall_count = recall_count + CASE WHEN recall_count < %s THEN 1 ELSE 0 END "
+            "WHERE number = %s AND status = 'Skipped' "
+            "RETURNING status, recall_count",
+            (MAX_RECALLS, MAX_RECALLS, MAX_RECALLS, number)).fetchone()
+        if row is None:
+            return None
+        return "recalled" if row["status"] == "Waiting" else "cancelled"
 
 def save_token_file(number, student_id, filename, data):
     with get_db_connection() as connection:

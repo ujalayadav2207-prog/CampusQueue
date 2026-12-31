@@ -46,7 +46,8 @@ from database import (
     verify_user,
     is_staff_approved,
     approve_staff,
-    account_is_active
+    account_is_active,
+    calculate_print_price
 )
 
 
@@ -693,7 +694,13 @@ def api_queue_board():
                 "priority": token["priority"],
                 "status": token["status"],
                 "waitMinutes": token["waitMinutes"],
-                "calledAt": token["calledAt"]
+                "calledAt": token["calledAt"],
+                "recalled": bool(token.get("recalled")),
+                "pages": token.get("pages"),
+                "copies": token.get("copies"),
+                "colour": token.get("colour"),
+                "price": token.get("price"),
+                "recall_count": token.get("recall_count") or 0
             })
 
         return jsonify({
@@ -798,36 +805,15 @@ def api_book_token():
 
     if service_type == "print":
 
-        try:
-
-            pages = int(details.get("pages"))
-            copies = int(details.get("copies"))
-
-        except (TypeError, ValueError):
-
-            return jsonify({
-                "error": "Pages and copies must be numbers."
-            }), 400
-
+        pages = details.get("pages")
+        copies = details.get("copies")
         colour = details.get("colour")
 
-        if not (
-            1 <= pages <= 500
-            and 1 <= copies <= 100
-        ):
-
-            return jsonify({
-                "error": "Invalid pages or copies."
-            }), 400
-
-        if colour not in (
-            "Black and White",
-            "Colour"
-        ):
-
-            return jsonify({
-                "error": "Invalid colour type."
-            }), 400
+        try:
+            # Server calculates price; any browser-sent price is ignored.
+            price = calculate_print_price(pages, copies, colour)
+        except ValueError as error:
+            return jsonify({"error": str(error)}), 400
 
         prefix = "P"
 
@@ -836,7 +822,8 @@ def api_book_token():
             "priority": priority,
             "pages": pages,
             "copies": copies,
-            "colour": colour
+            "colour": colour,
+            "price": price
         }
 
     else:
@@ -1225,12 +1212,23 @@ def api_staff_notify():
 @staff_required
 def api_staff_recall(number):
 
-    if not recall_token(number):
+    result = recall_token(number)
+
+    if result is None:
         return jsonify({"error": "This token cannot be recalled."}), 409
+
+    if result == "cancelled":
+        log_activity(session["user_id"], "staff",
+                     "Recall limit reached, cancelled " + number)
+        emit_queue_update(number[0])
+        return jsonify({
+            "status": "cancelled",
+            "message": "Recall limit reached (3/3). Token " + number + " has been cancelled.",
+        })
 
     log_activity(session["user_id"], "staff", "Recalled " + number)
     emit_queue_update(number[0])
-    return jsonify({"message": "Token recalled."})
+    return jsonify({"status": "recalled", "message": "Token recalled."})
 
 
 @app.route("/api/tokens/<number>/file", methods=["POST"])
